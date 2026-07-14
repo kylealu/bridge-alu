@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../core/demo_seed.dart';
 import '../../core/enums.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -169,13 +171,41 @@ class _PostingsList extends StatelessWidget {
         if (!snap.hasData) return const Center(child: CircularProgressIndicator());
         final list = [...snap.data!]
           ..sort((a, b) => (b.postedAt ?? DateTime(2000)).compareTo(a.postedAt ?? DateTime(2000)));
-        if (list.isEmpty) {
-          return const Center(child: Text('No postings yet. Tap Post to add one.', style: TextStyle(color: AppColors.muted)));
-        }
-        return ListView.builder(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          itemCount: list.length,
-          itemBuilder: (_, i) {
+        return Column(
+          children: [
+            // Debug-only helper to populate the demo. Never appears in a release build.
+            if (kDebugMode)
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 12, top: 4),
+                  child: TextButton.icon(
+                    onPressed: () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      await seedDemoOpportunities(oppRepo, startup);
+                      messenger.showSnackBar(
+                        const SnackBar(content: Text('Added 6 sample opportunities.')),
+                      );
+                    },
+                    icon: const Icon(Icons.auto_awesome, size: 18),
+                    label: const Text('Seed samples'),
+                    style: TextButton.styleFrom(foregroundColor: AppColors.muted),
+                  ),
+                ),
+              ),
+            if (list.isEmpty)
+              const Expanded(
+                child: Center(
+                  child: Text('No postings yet. Tap Post to add one.',
+                      style: TextStyle(color: AppColors.muted)),
+                ),
+              )
+            else
+              Expanded(
+                child: ListView.builder(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: list.length,
+                  itemBuilder: (_, i) {
             final o = list[i];
             final open = o.status == OpportunityStatus.open;
             return Container(
@@ -223,7 +253,10 @@ class _PostingsList extends StatelessWidget {
                 ],
               ),
             );
-          },
+                  },
+                ),
+              ),
+          ],
         );
       },
     );

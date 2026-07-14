@@ -1,0 +1,90 @@
+rules_version = '2';
+
+// Bridge Firestore security rules.
+// Paste into Firebase console > Firestore Database > Rules, then Publish. This
+// replaces the open 30-day test-mode rules. Read the helper functions top to
+// bottom: they describe who is allowed to do what.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+
+    // An admin is any uid that has a doc in /admins. You create yours by hand in
+    // the console, which is why admin writes are locked below.
+    function isAdmin() {
+      return exists(/databases/$(database)/documents/admins/$(uid()));
+    }
+
+    function userRole() {
+      return get(/databases/$(database)/documents/users/$(uid())).data.role;
+    }
+
+    // Does the current user own the startup with this id?
+    function startupOwnedByMe(startupId) {
+      return get(/databases/$(database)/documents/startups/$(startupId)).data.createdBy == uid();
+    }
+
+    // The startupId attached to a given opportunity id.
+    function startupIdOfOpportunity(oppId) {
+      return get(/databases/$(database)/documents/opportunities/$(oppId)).data.startupId;
+    }
+
+    // Users: a profile is private to its owner (doc id == auth uid).
+    // ALU-only backstop: a profile can only be created with an ALU email.
+    match /users/{userId} {
+      allow read:   if signedIn() && uid() == userId;
+      allow create: if signedIn() && uid() == userId
+        && request.resource.data.email is string
+        && request.resource.data.email.lower().matches('.*@(alustudent|alueducation)[.]com');
+      allow update: if signedIn() && uid() == userId;
+      allow delete: if false;
+    }
+
+    // Admins: readable only so the app can check its own flag. Never writable
+    // from the client; you grant admin in the console.
+    match /admins/{adminId} {
+      allow read:  if signedIn() && uid() == adminId;
+      allow write: if false;
+    }
+
+    // Startups: anyone signed in can read. Only a startup_admin can register one,
+    // and it must start pending and be owned by them. Verification can only be
+    // changed by an admin; the owner may edit other fields but not self-verify.
+    match /startups/{startupId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.createdBy == uid()
+        && userRole() == 'startup_admin'
+        && request.resource.data.verificationStatus == 'pending';
+      allow update: if isAdmin()
+        || (resource.data.createdBy == uid()
+            && request.resource.data.verificationStatus == resource.data.verificationStatus);
+      allow delete: if resource.data.createdBy == uid();
+    }
+
+    // Opportunities: readable by any signed-in user. Only the owning startup can
+    // post, and only if that startup is verified. Only the owner edits/deletes.
+    match /opportunities/{oppId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && startupOwnedByMe(request.resource.data.startupId)
+        && get(/databases/$(database)/documents/startups/$(request.resource.data.startupId))
+              .data.verificationStatus == 'verified';
+      allow update, delete: if signedIn() && startupOwnedByMe(resource.data.startupId);
+    }
+
+    // Applications: a student reads their own; the owning startup reads those for
+    // its opportunity. A student creates their own. Only the owning startup
+    // changes the status.
+    match /applications/{appId} {
+      allow read: if signedIn()
+        && (resource.data.studentUid == uid()
+            || startupOwnedByMe(startupIdOfOpportunity(resource.data.opportunityId)));
+      allow create: if signedIn() && request.resource.data.studentUid == uid();
+      allow update: if signedIn()
+        && startupOwnedByMe(startupIdOfOpportunity(resource.data.opportunityId));
+      allow delete: if false;
+    }
+  }
+}

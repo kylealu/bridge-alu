@@ -21,8 +21,15 @@ class FirebaseApplicationRepository implements ApplicationRepository {
   String _id(String opp, String uid) => '${opp}_$uid';
 
   @override
-  Future<bool> hasApplied(String opportunityId, String studentUid) async =>
-      (await _c.doc(_id(opportunityId, studentUid)).get()).exists;
+  Future<bool> hasApplied(String opportunityId, String studentUid) async {
+    try {
+      return (await _c.doc(_id(opportunityId, studentUid)).get()).exists;
+    } catch (_) {
+      // Under strict security rules, a read of a not-yet-created application can
+      // be denied. Treat that as "not applied" so the Apply button still shows.
+      return false;
+    }
+  }
 
   @override
   Future<void> apply(Application a) => _c.doc(_id(a.opportunityId, a.studentUid)).set(a.toMap());
