@@ -5,10 +5,12 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../models/app_user.dart';
 import '../../models/application.dart';
+import '../../models/startup.dart';
 import '../../repositories/application_repository.dart';
 import '../../repositories/startup_repository.dart';
 import '../auth/auth_cubit.dart';
 import '../startups/admin_screen.dart';
+import '../startups/startup_profile_screen.dart';
 import 'edit_profile_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -137,20 +139,64 @@ class _StartupBody extends StatelessWidget {
   final AppUser user;
   const _StartupBody({required this.user});
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Account', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-            const SizedBox(height: 8),
-            Text(user.email, style: const TextStyle(color: AppColors.muted)),
-            const SizedBox(height: 8),
-            const Text('Manage your startup and postings from the Postings tab.',
-                style: TextStyle(color: AppColors.muted)),
-          ],
-        ),
-      );
+  Widget build(BuildContext context) {
+    final repo = context.read<StartupRepository>();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      // Streams the rep's own startup so the profile and verification badge update live.
+      child: StreamBuilder<Startup?>(
+        stream: repo.myStartup(user.uid),
+        builder: (context, snap) {
+          final s = snap.data;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (s == null) ...[
+                const Text('Your startup', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                const SizedBox(height: 8),
+                const Text('You have not registered a startup yet. Register one from the Postings tab to set up your profile.',
+                    style: TextStyle(color: AppColors.muted)),
+              ] else ...[
+                Row(
+                  children: [
+                    InitialsAvatar(name: s.name, imageUrl: s.logoUrl, size: 44),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(s.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+                          const SizedBox(height: 4),
+                          StartupVerificationBadge(status: s.status),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                if (s.category.isNotEmpty) ...[
+                  Align(alignment: Alignment.centerLeft, child: TagChip(s.category)),
+                  const SizedBox(height: 16),
+                ],
+                const Text('About', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                const SizedBox(height: 6),
+                Text(s.description.isEmpty ? 'No description yet.' : s.description,
+                    style: const TextStyle(color: AppColors.muted, height: 1.4)),
+                if (s.website.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(s.website, style: const TextStyle(color: AppColors.heroA)),
+                ],
+              ],
+              const SizedBox(height: 20),
+              const Text('Account', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              const SizedBox(height: 6),
+              Text(user.email, style: const TextStyle(color: AppColors.muted)),
+            ],
+          );
+        },
+      ),
+    );
+  }
 }
 
 class _Stat extends StatelessWidget {

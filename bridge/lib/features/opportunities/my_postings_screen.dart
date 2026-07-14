@@ -244,6 +244,15 @@ class _PostingsList extends StatelessWidget {
                           child: const Text('Close', style: TextStyle(color: AppColors.muted)),
                         ),
                       IconButton(
+                        tooltip: 'Edit',
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => PostOpportunityScreen(startup: startup, existing: o),
+                          ),
+                        ),
+                        icon: const Icon(Icons.edit_outlined, color: AppColors.muted),
+                      ),
+                      IconButton(
                         tooltip: 'Delete',
                         onPressed: () => _confirmDelete(context, o.id),
                         icon: const Icon(Icons.delete_outline, color: Color(0xFFEF4444)),

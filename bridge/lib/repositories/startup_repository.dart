@@ -4,6 +4,7 @@ import '../models/startup.dart';
 
 abstract class StartupRepository {
   Stream<Startup?> myStartup(String uid);
+  Stream<Startup?> watchById(String id);
   Future<void> createStartup(Startup s);
   Stream<bool> isAdmin(String uid); // admins/{uid} exists
   Stream<List<Startup>> pendingStartups(); // admin review queue
@@ -22,6 +23,10 @@ class FirebaseStartupRepository implements StartupRepository {
       .limit(1)
       .snapshots()
       .map((s) => s.docs.isEmpty ? null : Startup.fromDoc(s.docs.first));
+
+  @override
+  Stream<Startup?> watchById(String id) =>
+      _c.doc(id).snapshots().map((d) => d.exists ? Startup.fromDoc(d) : null);
 
   @override
   Future<void> createStartup(Startup s) => _c.add(s.toMap());

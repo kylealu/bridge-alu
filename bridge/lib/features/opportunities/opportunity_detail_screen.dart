@@ -7,6 +7,7 @@ import '../../models/app_user.dart';
 import '../../models/application.dart';
 import '../../models/opportunity.dart';
 import '../../repositories/application_repository.dart';
+import '../startups/startup_profile_screen.dart';
 
 class OpportunityDetailScreen extends StatefulWidget {
   final Opportunity opportunity;
@@ -67,20 +68,34 @@ class _OpportunityDetailScreenState extends State<OpportunityDetailScreen> {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            Row(
-              children: [
-                InitialsAvatar(name: o.startupName, imageUrl: o.startupLogoUrl, size: 52),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(o.title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-                      Text(o.startupName, style: const TextStyle(color: AppColors.muted)),
-                    ],
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => StartupProfileScreen(startupId: o.startupId)),
+              ),
+              child: Row(
+                children: [
+                  InitialsAvatar(name: o.startupName, imageUrl: o.startupLogoUrl, size: 52),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(o.title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                        Row(
+                          children: [
+                            Text(o.startupName, style: const TextStyle(color: AppColors.muted)),
+                            const SizedBox(width: 4),
+                            const Text('· View profile',
+                                style: TextStyle(color: AppColors.heroA, fontWeight: FontWeight.w600, fontSize: 13)),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                  const Icon(Icons.chevron_right, color: AppColors.muted),
+                ],
+              ),
             ),
             const SizedBox(height: 20),
             _MetaRow(icon: Icons.schedule, text: '${o.commitmentHrsPerWeek} hrs/week'),

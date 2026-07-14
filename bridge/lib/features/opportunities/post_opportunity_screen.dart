@@ -9,7 +9,8 @@ import '../../repositories/opportunity_repository.dart';
 
 class PostOpportunityScreen extends StatefulWidget {
   final Startup startup; // verified startup posting the role
-  const PostOpportunityScreen({super.key, required this.startup});
+  final Opportunity? existing; // when set, this screen edits instead of creates
+  const PostOpportunityScreen({super.key, required this.startup, this.existing});
   @override
   State<PostOpportunityScreen> createState() => _PostOpportunityScreenState();
 }
@@ -28,6 +29,22 @@ class _PostOpportunityScreenState extends State<PostOpportunityScreen> {
   static const _categories = ['Design', 'Engineering', 'Marketing', 'Data', 'Other'];
 
   @override
+  void initState() {
+    super.initState();
+    // Edit mode: prefill every field from the existing opportunity.
+    final e = widget.existing;
+    if (e != null) {
+      _title.text = e.title;
+      _desc.text = e.description;
+      _skills.text = e.skillsRequired.join(', ');
+      _hours.text = e.commitmentHrsPerWeek.toString();
+      _category = _categories.contains(e.category) ? e.category : _category;
+      _location = e.locationType;
+      _comp = e.compensationType;
+    }
+  }
+
+  @override
   void dispose() {
     _title.dispose();
     _desc.dispose();
@@ -39,31 +56,48 @@ class _PostOpportunityScreenState extends State<PostOpportunityScreen> {
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
     setState(() => _saving = true);
-    final o = Opportunity(
-      id: '',
-      startupId: widget.startup.id,
-      startupName: widget.startup.name,       // denormalized
-      startupLogoUrl: widget.startup.logoUrl, // denormalized
-      title: _title.text.trim(),
-      description: _desc.text.trim(),
-      category: _category,
-      skillsRequired: _skills.text
-          .split(',')
-          .map((e) => e.trim())
-          .where((e) => e.isNotEmpty)
-          .toList(),
-      commitmentHrsPerWeek: int.tryParse(_hours.text.trim()) ?? 0,
-      locationType: _location,
-      compensationType: _comp,
-    );
-    await context.read<OpportunityRepository>().create(o);
+    final skills = _skills.text
+        .split(',')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    final hours = int.tryParse(_hours.text.trim()) ?? 0;
+    final repo = context.read<OpportunityRepository>();
+
+    if (widget.existing != null) {
+      // Update: change only the editable content fields.
+      await repo.update(widget.existing!.id, {
+        'title': _title.text.trim(),
+        'description': _desc.text.trim(),
+        'category': _category,
+        'skillsRequired': skills,
+        'commitmentHrsPerWeek': hours,
+        'locationType': _location.value,
+        'compensationType': _comp.value,
+      });
+    } else {
+      final o = Opportunity(
+        id: '',
+        startupId: widget.startup.id,
+        startupName: widget.startup.name,       // denormalized
+        startupLogoUrl: widget.startup.logoUrl, // denormalized
+        title: _title.text.trim(),
+        description: _desc.text.trim(),
+        category: _category,
+        skillsRequired: skills,
+        commitmentHrsPerWeek: hours,
+        locationType: _location,
+        compensationType: _comp,
+      );
+      await repo.create(o);
+    }
     if (mounted) Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Post an opportunity')),
+      appBar: AppBar(title: Text(widget.existing == null ? 'Post an opportunity' : 'Edit opportunity')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -125,7 +159,10 @@ class _PostOpportunityScreenState extends State<PostOpportunityScreen> {
                   onChanged: (v) => setState(() => _comp = v!),
                 ),
                 const SizedBox(height: 28),
-                PillButton(label: 'Publish', loading: _saving, onPressed: _save),
+                PillButton(
+                    label: widget.existing == null ? 'Publish' : 'Save changes',
+                    loading: _saving,
+                    onPressed: _save),
               ],
             ),
           ),
